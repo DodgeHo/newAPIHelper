@@ -1,45 +1,41 @@
-# Codex Helper
+# newAPIHelper
 
-[English](README.en.md) · [工作原理](docs/how-it-works.zh-CN.md) · [MIT License](LICENSE)
+newAPIHelper 是一款面向 Windows 10/11 的桌面额度助手。它支持 New API / CC Switch 风格的自定义查询接口，并提供系统托盘、定时刷新、半透明置顶悬浮窗和主题配色。
 
-<p align="center">
-  <a href="assets/marketing-v0.7.1/codex-helper-promo-zh.mp4">
-    <img src="assets/marketing-v0.7.1/codex-helper-poster-zh.webp" width="620" alt="Codex Helper 宣传图">
-  </a>
-</p>
+> 非 OpenAI 官方项目。访问令牌仅保存在本机 Windows 凭据管理器中。
 
-一个开源的 macOS Codex 辅助工具。直接查看剩余额度，并在模型满载时安全续跑原任务。
+## 下载
 
-> 非 OpenAI 官方项目。
+从 [GitHub Releases](https://github.com/DodgeHo/newAPIHelper/releases/latest) 下载最新的 `newAPIHelper.exe`。当前公开构建面向 Windows x64，程序为自包含单文件，无需另外安装 .NET。
 
-## 功能
+## 主要功能
 
-- 原生 macOS 小组件、菜单栏额度概览和可选悬浮状态轨道
-- 显示剩余额度、重置倒计时与额度颜色提醒
-- 模型满载后自动定位并重试原 Codex 任务
-- 中英文、自动更新、Codex 官方动态与文档入口
+- 自定义请求地址、访问令牌、用户 ID、超时时间和查询间隔
+- 查询套餐、剩余额度、已用额度与总额度
+- 可置顶、可半透明、可拖动记忆位置的桌面悬浮窗
+- 背景与文字透明度独立设置
+- 百分比圆环和“已用 / 总额”信息独立开关
+- 背景、主要文字、辅助元素、次要文字四类颜色可自定义
+- 五套内置主题预设，支持即时预览
+- 托盘常驻、开机启动和自动刷新
 
-点击上方宣传图可查看 15 秒产品短片（无配音，轻音乐）。
+## 构建
 
-## 安装
-
-从 [GitHub Releases](https://github.com/makerjackie/codex-helper/releases) 下载已经签名和 Apple 公证的 DMG，拖入“应用程序”即可。要求 macOS 13+ 和 Codex 桌面版。
-
-原生小组件：在桌面空白处右键 → **编辑小组件** → 搜索 **Codex Helper**。
-
-额度和小组件不需要辅助功能权限。只有开启“自动重试”并让 App 代为提交续跑消息时才需要授权；Codex Helper 不会在启动或测试时自动弹出授权请求。
-
-## 开发
-
-```bash
-git clone https://github.com/makerjackie/codex-helper.git
-cd codex-helper
-./test.sh
-./install.sh
+```powershell
+.\build-windows.ps1
 ```
 
-更详细的识别、重试和隐私边界见[工作原理](docs/how-it-works.zh-CN.md)。
+生成文件：`dist/windows/win-x64/newAPIHelper.exe`
 
-## License
+开发运行与自检：
 
-[MIT](LICENSE)
+```powershell
+.\run-windows.ps1
+.\run-windows.ps1 --self-test
+```
+
+更多接口、配置和迁移说明见 [Windows 文档](Windows/README.md)。
+
+## 开源说明
+
+本项目由 [makerjackie/codex-helper](https://github.com/makerjackie/codex-helper) 的开源项目继续开发，并保留原项目历史与 MIT License。仓库中的 macOS 源码来自上游；GitHub Release 提供的是 newAPIHelper Windows 版本。
