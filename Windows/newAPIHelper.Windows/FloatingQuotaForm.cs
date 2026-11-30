@@ -21,7 +21,6 @@ internal sealed class FloatingQuotaForm : Form
     private const byte AcSrcAlpha = 0x01;
     private const int UlwAlpha = 0x00000002;
 
-    private static readonly Color Warning = Color.FromArgb(245, 181, 68);
     private static readonly Color Critical = Color.FromArgb(255, 107, 107);
     private static readonly Color Info = Color.FromArgb(104, 167, 255);
 
@@ -51,10 +50,11 @@ internal sealed class FloatingQuotaForm : Form
         FloatingThemes.DefaultSecondaryTextColor);
     private Color _amountColor;
     private Color _statusColor;
-    private int? _remainingPercent;
+    private decimal? _remainingValue;
+    private decimal _lowBalanceThreshold = 10m;
+    private decimal _mediumBalanceThreshold = 50m;
     private int _backgroundOpacity = 88;
     private int _textOpacity = 100;
-    private bool _showGauge = true;
     private bool _showUsage;
     private bool _refreshEnabled = true;
     private FloatingAction _hoveredAction;
@@ -118,7 +118,12 @@ internal sealed class FloatingQuotaForm : Form
     public void ApplyOptions(AppConfig config)
     {
         _title = string.IsNullOrWhiteSpace(config.DisplayName) ? "newAPI" : config.DisplayName.Trim();
-        _showGauge = config.FloatingShowPercentageGauge;
+        _lowBalanceThreshold = Math.Max(0m, config.LowBalanceThreshold);
+        _mediumBalanceThreshold = Math.Max(0m, config.MediumBalanceThreshold);
+        if (_lowBalanceThreshold > _mediumBalanceThreshold)
+        {
+            (_lowBalanceThreshold, _mediumBalanceThreshold) = (_mediumBalanceThreshold, _lowBalanceThreshold);
+        }
         _showUsage = config.FloatingShowUsageLine;
         _backgroundOpacity = Math.Clamp(config.FloatingBackgroundOpacityPercent, 35, 100);
         _textOpacity = Math.Clamp(config.FloatingTextOpacityPercent, 50, 100);
@@ -126,9 +131,9 @@ internal sealed class FloatingQuotaForm : Form
         _primaryTextColor = FloatingThemes.ParseColor(config.FloatingPrimaryTextColor, FloatingThemes.DefaultPrimaryTextColor);
         _accentColor = FloatingThemes.ParseColor(config.FloatingAccentColor, FloatingThemes.DefaultAccentColor);
         _secondaryTextColor = FloatingThemes.ParseColor(config.FloatingSecondaryTextColor, FloatingThemes.DefaultSecondaryTextColor);
-        if (_remainingPercent.HasValue)
+        if (_remainingValue.HasValue)
         {
-            _amountColor = AmountColor(_remainingPercent.Value);
+            _amountColor = AmountColor(_remainingValue.Value);
         }
         else if (_amountColor != Critical)
         {
@@ -149,11 +154,11 @@ internal sealed class FloatingQuotaForm : Form
 
     public void SetSnapshot(QuotaSnapshot snapshot)
     {
-        _remainingPercent = Math.Clamp(100 - snapshot.UsedPercent, 0, 100);
+        _remainingValue = snapshot.Remaining;
         _remaining = FormatAmount(snapshot.Remaining, snapshot.Unit);
         _usage = $"已用 {FormatAmount(snapshot.Used, snapshot.Unit)} / 总额 {FormatAmount(snapshot.Total, snapshot.Unit)}";
         _status = $"{snapshot.FetchedAt.LocalDateTime:HH:mm} 更新";
-        _amountColor = AmountColor(_remainingPercent.Value);
+        _amountColor = AmountColor(snapshot.Remaining);
         _statusColor = _secondaryTextColor;
         _refreshEnabled = true;
         RenderSurface();
@@ -161,7 +166,7 @@ internal sealed class FloatingQuotaForm : Form
 
     public void SetError(string message)
     {
-        _remainingPercent = null;
+        _remainingValue = null;
         _remaining = "暂不可用";
         _usage = TrimMessage(message, 34);
         _status = _showUsage ? "点击刷新重试" : $"查询失败：{TrimMessage(message, 28)}";
@@ -362,8 +367,7 @@ internal sealed class FloatingQuotaForm : Form
 
     private void DrawQuota(Graphics graphics)
     {
-        var gaugeWidth = _showGauge ? 72 : 0;
-        var contentRight = Width - 24 - gaugeWidth;
+        var contentRight = Width - 24;
 
         using var captionFont = new Font("Microsoft YaHei UI", 12F, FontStyle.Regular, GraphicsUnit.Pixel);
         DrawText(
@@ -378,11 +382,6 @@ internal sealed class FloatingQuotaForm : Form
         var amountSize = FitFontSize(graphics, _remaining, "Segoe UI Variable Display", FontStyle.Bold, 38F, 27F, amountRect.Width);
         using var amountFont = new Font("Segoe UI Variable Display", amountSize, FontStyle.Bold, GraphicsUnit.Pixel);
         DrawText(graphics, _remaining, amountFont, Ink(_amountColor), amountRect, StringAlignment.Near);
-
-        if (_showGauge)
-        {
-            DrawGauge(graphics, new RectangleF(Width - 79, 50, 54, 54));
-        }
     }
 
     private void DrawFooter(Graphics graphics)
@@ -418,35 +417,6 @@ internal sealed class FloatingQuotaForm : Form
             Ink(_statusColor),
             new RectangleF(36, footerY, Width - 60, 20),
             StringAlignment.Near);
-    }
-
-    private void DrawGauge(Graphics graphics, RectangleF bounds)
-    {
-        const float strokeWidth = 5F;
-        var inset = strokeWidth / 2F + 1F;
-        var arcRect = RectangleF.Inflate(bounds, -inset, -inset);
-
-        using var trackPen = new Pen(Ink(_secondaryTextColor, 0.45F), strokeWidth)
-        {
-            StartCap = LineCap.Round,
-            EndCap = LineCap.Round
-        };
-        graphics.DrawArc(trackPen, arcRect, -90, 359.9F);
-
-        if (_remainingPercent.HasValue && _remainingPercent.Value > 0)
-        {
-            using var valuePen = new Pen(Ink(GaugeColor(_remainingPercent.Value)), strokeWidth)
-            {
-                StartCap = LineCap.Round,
-                EndCap = LineCap.Round
-            };
-            graphics.DrawArc(valuePen, arcRect, -90, 360F * _remainingPercent.Value / 100F);
-        }
-
-        var text = _remainingPercent.HasValue ? $"{_remainingPercent.Value}%" : "--";
-        var fontSize = text.Length >= 4 ? 12F : 13F;
-        using var gaugeFont = new Font("Segoe UI", fontSize, FontStyle.Bold, GraphicsUnit.Pixel);
-        DrawText(graphics, text, gaugeFont, Ink(_primaryTextColor), bounds, StringAlignment.Center);
     }
 
     private void DrawAction(Graphics graphics, FloatingAction action)
@@ -643,18 +613,9 @@ internal sealed class FloatingQuotaForm : Form
         Location = new Point(area.Right - Width - 24, area.Bottom - Height - 24);
     }
 
-    private Color AmountColor(int remainingPercent)
+    private Color AmountColor(decimal remaining)
     {
-        if (remainingPercent < 10) return Critical;
-        if (remainingPercent < 35) return Warning;
-        return _primaryTextColor;
-    }
-
-    private Color GaugeColor(int remainingPercent)
-    {
-        if (remainingPercent < 10) return Critical;
-        if (remainingPercent < 35) return Warning;
-        return _accentColor;
+        return UiPalette.ForRemaining(remaining, _lowBalanceThreshold, _mediumBalanceThreshold);
     }
 
     private static string FormatAmount(decimal value, string unit)

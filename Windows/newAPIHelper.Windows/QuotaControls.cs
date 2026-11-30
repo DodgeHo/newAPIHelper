@@ -18,12 +18,12 @@ internal static class UiPalette
     public static readonly Color Critical = Color.FromArgb(210, 66, 66);
     public static readonly Color Blue = Color.FromArgb(35, 122, 224);
 
-    public static Color ForRemaining(int? remainingPercent)
+    public static Color ForRemaining(decimal? remaining, decimal lowThreshold, decimal mediumThreshold)
     {
-        if (!remainingPercent.HasValue) return TextFaint;
-        if (remainingPercent.Value < 10) return Critical;
-        if (remainingPercent.Value < 50) return Warning;
-        return Accent;
+        if (!remaining.HasValue) return TextFaint;
+        if (remaining.Value < lowThreshold) return Critical;
+        if (remaining.Value <= mediumThreshold) return Warning;
+        return Success;
     }
 }
 
@@ -238,103 +238,6 @@ internal sealed class IconButton : Control
         {
             ControlPaint.DrawFocusRectangle(e.Graphics, Rectangle.Inflate(ClientRectangle, -2, -2));
         }
-    }
-}
-
-internal sealed class RingGauge : Control
-{
-    private int? _remainingPercent;
-
-    public int? RemainingPercent
-    {
-        get => _remainingPercent;
-        set
-        {
-            _remainingPercent = value.HasValue ? Math.Clamp(value.Value, 0, 100) : null;
-            Invalidate();
-        }
-    }
-
-    public float StrokeWidth { get; set; } = 10F;
-    public Color TrackColor { get; set; } = Color.FromArgb(228, 232, 234);
-
-    public RingGauge()
-    {
-        DoubleBuffered = true;
-        SetStyle(ControlStyles.SupportsTransparentBackColor, true);
-        BackColor = Color.Transparent;
-    }
-
-    protected override void OnPaint(PaintEventArgs e)
-    {
-        base.OnPaint(e);
-        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-        var inset = StrokeWidth / 2F + 2F;
-        var diameter = Math.Min(Width, Height) - inset * 2F;
-        var rect = new RectangleF((Width - diameter) / 2F, (Height - diameter) / 2F, diameter, diameter);
-        using var trackPen = new Pen(TrackColor, StrokeWidth)
-        {
-            StartCap = LineCap.Round,
-            EndCap = LineCap.Round
-        };
-        e.Graphics.DrawArc(trackPen, rect, -90, 359.9F);
-
-        if (_remainingPercent.HasValue && _remainingPercent.Value > 0)
-        {
-            using var valuePen = new Pen(UiPalette.ForRemaining(_remainingPercent), StrokeWidth)
-            {
-                StartCap = LineCap.Round,
-                EndCap = LineCap.Round
-            };
-            e.Graphics.DrawArc(valuePen, rect, -90, 360F * _remainingPercent.Value / 100F);
-        }
-
-        var text = _remainingPercent.HasValue ? $"{_remainingPercent.Value}%" : "--";
-        var fontSize = Math.Max(15F, Math.Min(Width, Height) * 0.22F);
-        using var font = new Font("Segoe UI", fontSize, FontStyle.Bold, GraphicsUnit.Pixel);
-        TextRenderer.DrawText(
-            e.Graphics,
-            text,
-            font,
-            ClientRectangle,
-            UiPalette.Text,
-            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
-    }
-}
-
-internal sealed class LinearQuotaBar : Control
-{
-    private int _value;
-
-    public int Value
-    {
-        get => _value;
-        set
-        {
-            _value = Math.Clamp(value, 0, 100);
-            Invalidate();
-        }
-    }
-
-    public LinearQuotaBar()
-    {
-        Height = 8;
-        DoubleBuffered = true;
-    }
-
-    protected override void OnPaint(PaintEventArgs e)
-    {
-        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-        var rect = new Rectangle(0, 0, Width - 1, Height - 1);
-        using var track = DrawingHelpers.RoundRect(rect, Height / 2);
-        using var trackBrush = new SolidBrush(Color.FromArgb(228, 232, 234));
-        e.Graphics.FillPath(trackBrush, track);
-        var fillWidth = (int)Math.Round(Width * Value / 100D);
-        if (fillWidth <= 0) return;
-        var fillRect = new Rectangle(0, 0, Math.Max(Height, fillWidth), Height - 1);
-        using var fill = DrawingHelpers.RoundRect(fillRect, Height / 2);
-        using var fillBrush = new SolidBrush(UiPalette.ForRemaining(100 - Value));
-        e.Graphics.FillPath(fillBrush, fill);
     }
 }
 

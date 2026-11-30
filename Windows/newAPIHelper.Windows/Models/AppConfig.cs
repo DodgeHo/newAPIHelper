@@ -11,6 +11,8 @@ internal sealed class AppConfig
     public int RefreshIntervalMinutes { get; set; } = 10;
     public decimal QuotaDivisor { get; set; } = 500000m;
     public string Unit { get; set; } = "$";
+    public decimal LowBalanceThreshold { get; set; } = 10m;
+    public decimal MediumBalanceThreshold { get; set; } = 50m;
     public bool LaunchAtStartup { get; set; }
     public bool StartMinimized { get; set; }
     public bool ShowFloatingWindow { get; set; } = true;

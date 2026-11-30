@@ -29,8 +29,6 @@ internal sealed class MainForm : Form
     private readonly Label _remainingLabel = new();
     private readonly Label _usageLabel = new();
     private readonly Label _updatedLabel = new();
-    private readonly RingGauge _overviewGauge = new();
-    private readonly LinearQuotaBar _usageProgress = new();
     private readonly RoundedButton _refreshButton = new();
     private readonly RoundedButton _floatingToggleButton = new();
     private readonly Label _floatingStateLabel = new();
@@ -42,9 +40,10 @@ internal sealed class MainForm : Form
     private readonly NumericUpDown _timeoutBox = new();
     private readonly NumericUpDown _intervalBox = new();
     private readonly NumericUpDown _divisorBox = new();
+    private readonly NumericUpDown _lowBalanceThresholdBox = new();
+    private readonly NumericUpDown _mediumBalanceThresholdBox = new();
     private readonly TextBox _unitBox = new();
     private readonly CheckBox _showFloatingBox = new();
-    private readonly CheckBox _showFloatingGaugeBox = new();
     private readonly CheckBox _showFloatingUsageBox = new();
     private readonly TrackBar _floatingBackgroundOpacityBar = new();
     private readonly Label _floatingBackgroundOpacityLabel = new();
@@ -268,14 +267,13 @@ internal sealed class MainForm : Form
         var quotaLayout = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            ColumnCount = 3,
+            ColumnCount = 2,
             RowCount = 1,
             BackColor = Color.Transparent,
             Margin = Padding.Empty
         };
         quotaLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        quotaLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 136));
-        quotaLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 170));
+        quotaLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 220));
 
         var metricPanel = new Panel
         {
@@ -287,15 +285,14 @@ internal sealed class MainForm : Form
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
-            RowCount = 6,
+            RowCount = 5,
             BackColor = Color.Transparent,
             Margin = Padding.Empty
         };
         metricLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 31));
         metricLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 26));
         metricLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 62));
-        metricLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));
-        metricLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 32));
+        metricLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
         metricLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         _planLabel.Text = "newAPI";
@@ -318,8 +315,6 @@ internal sealed class MainForm : Form
         _remainingLabel.ForeColor = UiPalette.Text;
         _remainingLabel.TextAlign = ContentAlignment.MiddleLeft;
         _remainingLabel.AutoEllipsis = true;
-        _usageProgress.Dock = DockStyle.Fill;
-        _usageProgress.Margin = new Padding(0, 8, 0, 8);
         _usageLabel.Text = "已用 -- / 总额 --";
         _usageLabel.Dock = DockStyle.Fill;
         _usageLabel.ForeColor = UiPalette.TextMuted;
@@ -335,48 +330,42 @@ internal sealed class MainForm : Form
         metricLayout.Controls.Add(_planLabel, 0, 0);
         metricLayout.Controls.Add(metricTitle, 0, 1);
         metricLayout.Controls.Add(_remainingLabel, 0, 2);
-        metricLayout.Controls.Add(_usageProgress, 0, 3);
-        metricLayout.Controls.Add(_usageLabel, 0, 4);
-        metricLayout.Controls.Add(_updatedLabel, 0, 5);
+        metricLayout.Controls.Add(_usageLabel, 0, 3);
+        metricLayout.Controls.Add(_updatedLabel, 0, 4);
         metricPanel.Controls.Add(metricLayout);
 
-        var gaugeHost = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent };
-        _overviewGauge.Size = new Size(108, 108);
-        _overviewGauge.StrokeWidth = 9F;
-        gaugeHost.Controls.Add(_overviewGauge);
-        gaugeHost.Resize += (_, _) =>
-        {
-            _overviewGauge.Left = Math.Max(0, (gaugeHost.ClientSize.Width - _overviewGauge.Width) / 2);
-            _overviewGauge.Top = Math.Max(0, (gaugeHost.ClientSize.Height - _overviewGauge.Height) / 2);
-        };
-
-        var actions = new FlowLayoutPanel
+        var actions = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            FlowDirection = FlowDirection.TopDown,
-            WrapContents = false,
-            Padding = new Padding(10, 34, 0, 0),
+            ColumnCount = 1,
+            RowCount = 5,
+            Padding = new Padding(8, 22, 0, 10),
             BackColor = Color.Transparent
         };
+        actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        actions.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
+        actions.RowStyles.Add(new RowStyle(SizeType.Absolute, 10));
+        actions.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
+        actions.RowStyles.Add(new RowStyle(SizeType.Absolute, 10));
+        actions.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
         StylePrimaryButton(_refreshButton);
         _refreshButton.Text = "立即刷新";
-        _refreshButton.Size = new Size(148, 42);
-        _refreshButton.Margin = new Padding(0, 0, 0, 10);
+        _refreshButton.Dock = DockStyle.Fill;
+        _refreshButton.Margin = Padding.Empty;
         _refreshButton.Click += async (_, _) => await RefreshAsync();
         StyleSecondaryButton(_floatingToggleButton);
-        _floatingToggleButton.Size = new Size(148, 42);
-        _floatingToggleButton.Margin = new Padding(0, 0, 0, 10);
+        _floatingToggleButton.Dock = DockStyle.Fill;
+        _floatingToggleButton.Margin = Padding.Empty;
         _floatingToggleButton.Click += (_, _) => SetFloatingVisibility(!_floatingForm.Visible, true);
-        var settingsButton = new RoundedButton { Text = "打开设置", Size = new Size(148, 38), Margin = Padding.Empty };
+        var settingsButton = new RoundedButton { Text = "打开设置", Dock = DockStyle.Fill, Margin = Padding.Empty };
         StyleQuietButton(settingsButton);
         settingsButton.Click += (_, _) => ShowPage(true);
-        actions.Controls.Add(_refreshButton);
-        actions.Controls.Add(_floatingToggleButton);
-        actions.Controls.Add(settingsButton);
+        actions.Controls.Add(_refreshButton, 0, 0);
+        actions.Controls.Add(_floatingToggleButton, 0, 2);
+        actions.Controls.Add(settingsButton, 0, 4);
 
         quotaLayout.Controls.Add(metricPanel, 0, 0);
-        quotaLayout.Controls.Add(gaugeHost, 1, 0);
-        quotaLayout.Controls.Add(actions, 2, 0);
+        quotaLayout.Controls.Add(actions, 1, 0);
         quotaCard.Controls.Add(quotaLayout);
 
         var below = new TableLayoutPanel
@@ -468,6 +457,12 @@ internal sealed class MainForm : Form
         ConfigureNumberBox(_divisorBox, 1, decimal.MaxValue);
         _divisorBox.DecimalPlaces = 0;
         _divisorBox.Increment = 1000;
+        ConfigureNumberBox(_lowBalanceThresholdBox, 0, decimal.MaxValue);
+        _lowBalanceThresholdBox.DecimalPlaces = 2;
+        _lowBalanceThresholdBox.Increment = 1;
+        ConfigureNumberBox(_mediumBalanceThresholdBox, 0, decimal.MaxValue);
+        _mediumBalanceThresholdBox.DecimalPlaces = 2;
+        _mediumBalanceThresholdBox.Increment = 1;
         ConfigureTextBox(_unitBox);
 
         AddSectionTitle(layout, 0, "查询与身份");
@@ -494,37 +489,40 @@ internal sealed class MainForm : Form
         AddSettingRow(layout, 8, "显示单位", _unitBox);
         AddHint(layout, 9, "请求固定发送到 /api/user/self。自动查询设为 0 时关闭定时刷新；访问令牌只保存在 Windows 凭据管理器。");
 
-        AddSectionTitle(layout, 10, "悬浮窗");
+        AddSectionTitle(layout, 10, "额度提醒");
+        AddSettingRow(layout, 11, "低额度", _lowBalanceThresholdBox);
+        AddSettingRow(layout, 12, "中额度", _mediumBalanceThresholdBox);
+        AddHint(layout, 13, "剩余金额低于低额度显示红色；低额度至中额度（含边界）显示黄色；高于中额度显示绿色。默认 $10 和 $50。");
+
+        AddSectionTitle(layout, 14, "悬浮窗");
         ConfigureCheckBox(_showFloatingBox, "显示置顶悬浮窗");
-        AddFullWidthControl(layout, 11, _showFloatingBox, 42);
-        ConfigureCheckBox(_showFloatingGaugeBox, "显示剩余百分比圆环");
-        AddFullWidthControl(layout, 12, _showFloatingGaugeBox, 38);
+        AddFullWidthControl(layout, 15, _showFloatingBox, 42);
         ConfigureCheckBox(_showFloatingUsageBox, "显示“已用 / 总额”一行（默认隐藏）");
-        AddFullWidthControl(layout, 13, _showFloatingUsageBox, 42);
+        AddFullWidthControl(layout, 16, _showFloatingUsageBox, 42);
 
         ConfigureOpacitySlider(_floatingBackgroundOpacityBar, _floatingBackgroundOpacityLabel, 35);
-        AddSettingRow(layout, 14, "背景透明度", CreateOpacityPanel(_floatingBackgroundOpacityBar, _floatingBackgroundOpacityLabel));
+        AddSettingRow(layout, 17, "背景透明度", CreateOpacityPanel(_floatingBackgroundOpacityBar, _floatingBackgroundOpacityLabel));
         ConfigureOpacitySlider(_floatingTextOpacityBar, _floatingTextOpacityLabel, 50);
-        AddSettingRow(layout, 15, "文字透明度", CreateOpacityPanel(_floatingTextOpacityBar, _floatingTextOpacityLabel));
+        AddSettingRow(layout, 18, "文字透明度", CreateOpacityPanel(_floatingTextOpacityBar, _floatingTextOpacityLabel));
 
-        AddSectionTitle(layout, 16, "悬浮窗配色");
+        AddSectionTitle(layout, 19, "悬浮窗配色");
         ConfigureThemePresetBox();
-        AddSettingRow(layout, 17, "预设风格", _floatingThemePresetBox);
+        AddSettingRow(layout, 20, "预设风格", _floatingThemePresetBox);
         ConfigureColorButton(_floatingBackgroundColorButton);
         ConfigureColorButton(_floatingPrimaryTextColorButton);
         ConfigureColorButton(_floatingAccentColorButton);
         ConfigureColorButton(_floatingSecondaryTextColorButton);
-        AddSettingRow(layout, 18, "背景颜色", _floatingBackgroundColorButton);
-        AddSettingRow(layout, 19, "主要文字颜色", _floatingPrimaryTextColorButton);
-        AddSettingRow(layout, 20, "辅助元素颜色", _floatingAccentColorButton);
-        AddSettingRow(layout, 21, "次要文字颜色", _floatingSecondaryTextColorButton);
-        AddHint(layout, 22, "选择预设后仍可单独调整任意颜色；手动选色会自动切换为“自定义”。");
+        AddSettingRow(layout, 21, "背景颜色", _floatingBackgroundColorButton);
+        AddSettingRow(layout, 22, "主要文字颜色", _floatingPrimaryTextColorButton);
+        AddSettingRow(layout, 23, "辅助元素颜色", _floatingAccentColorButton);
+        AddSettingRow(layout, 24, "次要文字颜色", _floatingSecondaryTextColorButton);
+        AddHint(layout, 25, "选择预设后仍可单独调整任意颜色；手动选色会自动切换为“自定义”。");
 
-        AddSectionTitle(layout, 23, "启动行为");
+        AddSectionTitle(layout, 26, "启动行为");
         ConfigureCheckBox(_launchAtStartupBox, "开机时启动 newAPIHelper");
-        AddFullWidthControl(layout, 24, _launchAtStartupBox, 40);
+        AddFullWidthControl(layout, 27, _launchAtStartupBox, 40);
         ConfigureCheckBox(_startMinimizedBox, "启动后隐藏主面板，仅保留托盘和悬浮窗");
-        AddFullWidthControl(layout, 25, _startMinimizedBox, 46);
+        AddFullWidthControl(layout, 28, _startMinimizedBox, 46);
 
         var buttonPanel = new TableLayoutPanel
         {
@@ -543,11 +541,12 @@ internal sealed class MainForm : Form
         buttonPanel.Controls.Add(saveButton, 0, 0);
         buttonPanel.Controls.Add(folderButton, 1, 0);
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 58));
-        layout.Controls.Add(buttonPanel, 0, 26);
+        layout.Controls.Add(buttonPanel, 0, 29);
         layout.SetColumnSpan(buttonPanel, 2);
 
         _displayNameBox.TextChanged += (_, _) => PreviewFloatingAppearance();
-        _showFloatingGaugeBox.CheckedChanged += (_, _) => PreviewFloatingAppearance();
+        _lowBalanceThresholdBox.ValueChanged += (_, _) => PreviewFloatingAppearance();
+        _mediumBalanceThresholdBox.ValueChanged += (_, _) => PreviewFloatingAppearance();
         _showFloatingUsageBox.CheckedChanged += (_, _) => PreviewFloatingAppearance();
         _floatingBackgroundOpacityBar.Scroll += (_, _) => PreviewFloatingAppearance();
         _floatingTextOpacityBar.Scroll += (_, _) => PreviewFloatingAppearance();
@@ -884,9 +883,10 @@ internal sealed class MainForm : Form
             _timeoutBox.Value = _config.TimeoutSeconds;
             _intervalBox.Value = _config.RefreshIntervalMinutes;
             _divisorBox.Value = Math.Clamp(_config.QuotaDivisor, _divisorBox.Minimum, _divisorBox.Maximum);
+            _lowBalanceThresholdBox.Value = Math.Clamp(_config.LowBalanceThreshold, _lowBalanceThresholdBox.Minimum, _lowBalanceThresholdBox.Maximum);
+            _mediumBalanceThresholdBox.Value = Math.Clamp(_config.MediumBalanceThreshold, _mediumBalanceThresholdBox.Minimum, _mediumBalanceThresholdBox.Maximum);
             _unitBox.Text = _config.Unit;
             _showFloatingBox.Checked = _config.ShowFloatingWindow;
-            _showFloatingGaugeBox.Checked = _config.FloatingShowPercentageGauge;
             _showFloatingUsageBox.Checked = _config.FloatingShowUsageLine;
             _floatingBackgroundOpacityBar.Value = Math.Clamp(_config.FloatingBackgroundOpacityPercent, _floatingBackgroundOpacityBar.Minimum, _floatingBackgroundOpacityBar.Maximum);
             _floatingTextOpacityBar.Value = Math.Clamp(_config.FloatingTextOpacityPercent, _floatingTextOpacityBar.Minimum, _floatingTextOpacityBar.Maximum);
@@ -929,6 +929,8 @@ internal sealed class MainForm : Form
             TimeoutSeconds = Decimal.ToInt32(_timeoutBox.Value),
             RefreshIntervalMinutes = Decimal.ToInt32(_intervalBox.Value),
             QuotaDivisor = _divisorBox.Value,
+            LowBalanceThreshold = _lowBalanceThresholdBox.Value,
+            MediumBalanceThreshold = _mediumBalanceThresholdBox.Value,
             Unit = _unitBox.Text,
             LaunchAtStartup = _launchAtStartupBox.Checked,
             StartMinimized = _startMinimizedBox.Checked,
@@ -936,7 +938,6 @@ internal sealed class MainForm : Form
             FloatingWindowOpacityPercent = _floatingBackgroundOpacityBar.Value,
             FloatingBackgroundOpacityPercent = _floatingBackgroundOpacityBar.Value,
             FloatingTextOpacityPercent = _floatingTextOpacityBar.Value,
-            FloatingShowPercentageGauge = _showFloatingGaugeBox.Checked,
             FloatingShowUsageLine = _showFloatingUsageBox.Checked,
             FloatingThemePreset = SelectedFloatingThemeId(),
             FloatingBackgroundColor = FloatingThemes.ToHex(_floatingBackgroundColor),
@@ -953,12 +954,14 @@ internal sealed class MainForm : Form
         try
         {
             var next = ReadSettings();
+            ConfigStore.Normalize(next);
             _ = QuotaClient.BuildEndpoint(next.BaseUrl);
             if (string.IsNullOrWhiteSpace(next.DisplayName)) next.DisplayName = "newAPI";
             if (string.IsNullOrWhiteSpace(next.UserId)) throw new InvalidOperationException("请填写用户 ID。");
             _configStore.Save(next);
             StartupService.SetEnabled(next.LaunchAtStartup);
             _config = next;
+            PopulateSettings();
             _planLabel.Text = _config.DisplayName;
             ConfigureRefreshTimer();
             _floatingForm.ApplyOptions(_config);
@@ -979,10 +982,12 @@ internal sealed class MainForm : Form
         _floatingBackgroundOpacityLabel.Text = $"{_floatingBackgroundOpacityBar.Value}%";
         _floatingTextOpacityLabel.Text = $"{_floatingTextOpacityBar.Value}%";
         _config.DisplayName = string.IsNullOrWhiteSpace(_displayNameBox.Text) ? "newAPI" : _displayNameBox.Text.Trim();
+        _config.LowBalanceThreshold = _lowBalanceThresholdBox.Value;
+        _config.MediumBalanceThreshold = _mediumBalanceThresholdBox.Value;
+        ConfigStore.Normalize(_config);
         _config.FloatingBackgroundOpacityPercent = _floatingBackgroundOpacityBar.Value;
         _config.FloatingWindowOpacityPercent = _floatingBackgroundOpacityBar.Value;
         _config.FloatingTextOpacityPercent = _floatingTextOpacityBar.Value;
-        _config.FloatingShowPercentageGauge = _showFloatingGaugeBox.Checked;
         _config.FloatingShowUsageLine = _showFloatingUsageBox.Checked;
         _config.FloatingThemePreset = SelectedFloatingThemeId();
         _config.FloatingBackgroundColor = FloatingThemes.ToHex(_floatingBackgroundColor);
@@ -1043,7 +1048,15 @@ internal sealed class MainForm : Form
         var remaining = FormatAmount(snapshot.Remaining, snapshot.Unit);
         var used = FormatAmount(snapshot.Used, snapshot.Unit);
         var total = FormatAmount(snapshot.Total, snapshot.Unit);
-        var remainingPercent = Math.Clamp(100 - snapshot.UsedPercent, 0, 100);
+        var balanceColor = UiPalette.ForRemaining(
+            snapshot.Remaining,
+            _config.LowBalanceThreshold,
+            _config.MediumBalanceThreshold);
+        var balanceStatus = snapshot.Remaining < _config.LowBalanceThreshold
+            ? "额度偏低"
+            : snapshot.Remaining <= _config.MediumBalanceThreshold
+                ? "额度注意"
+                : "额度正常";
 
         _statusLabel.Text = _config.RefreshIntervalMinutes > 0
             ? $"额度已同步，下次按 {_config.RefreshIntervalMinutes} 分钟间隔更新。"
@@ -1051,12 +1064,10 @@ internal sealed class MainForm : Form
         _statusLabel.ForeColor = UiPalette.TextMuted;
         _planLabel.Text = _config.DisplayName;
         _remainingLabel.Text = remaining;
-        _remainingLabel.ForeColor = UiPalette.ForRemaining(remainingPercent);
-        _overviewGauge.RemainingPercent = remainingPercent;
-        _usageProgress.Value = snapshot.UsedPercent;
-        _usageLabel.Text = $"已用 {used} / 总额 {total} · 剩余 {remainingPercent}%";
+        _remainingLabel.ForeColor = balanceColor;
+        _usageLabel.Text = $"已用 {used} / 总额 {total}";
         _updatedLabel.Text = $"更新于 {snapshot.FetchedAt.LocalDateTime:yyyy-MM-dd HH:mm:ss}";
-        SetHeaderStatus("额度正常", UiPalette.Success);
+        SetHeaderStatus(balanceStatus, balanceColor);
         _floatingForm.SetSnapshot(snapshot);
         SetTrayText($"{_config.DisplayName} · 剩余 {remaining}");
     }
@@ -1101,10 +1112,9 @@ internal sealed class MainForm : Form
     {
         var visible = _config.ShowFloatingWindow;
         _floatingToggleButton.Text = visible ? "隐藏悬浮窗" : "显示悬浮窗";
-        var gauge = _config.FloatingShowPercentageGauge ? "显示百分比" : "隐藏百分比";
         var usage = _config.FloatingShowUsageLine ? "显示已用额度" : "隐藏已用额度";
         _floatingStateLabel.Text = visible
-            ? $"已置顶 · 背景 {_config.FloatingBackgroundOpacityPercent}% · 文字 {_config.FloatingTextOpacityPercent}% · {gauge} · {usage}"
+            ? $"已置顶 · 背景 {_config.FloatingBackgroundOpacityPercent}% · 文字 {_config.FloatingTextOpacityPercent}% · {usage}"
             : "悬浮窗已隐藏，可从主面板或系统托盘重新显示。";
         _floatingTrayItem.Checked = visible;
     }

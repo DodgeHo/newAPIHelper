@@ -55,7 +55,7 @@ internal sealed class ConfigStore
         CredentialStore.WriteToken(config.AccessToken);
     }
 
-    private static void Normalize(AppConfig config)
+    internal static void Normalize(AppConfig config)
     {
         config.DisplayName = string.IsNullOrWhiteSpace(config.DisplayName) ? "newAPI" : config.DisplayName.Trim();
         config.BaseUrl = config.BaseUrl.Trim().TrimEnd('/');
@@ -63,6 +63,13 @@ internal sealed class ConfigStore
         config.Unit = string.IsNullOrWhiteSpace(config.Unit) ? "$" : config.Unit.Trim();
         config.TimeoutSeconds = Math.Clamp(config.TimeoutSeconds, 1, 120);
         config.RefreshIntervalMinutes = Math.Clamp(config.RefreshIntervalMinutes, 0, 1440);
+        config.LowBalanceThreshold = Math.Max(0m, config.LowBalanceThreshold);
+        config.MediumBalanceThreshold = Math.Max(0m, config.MediumBalanceThreshold);
+        if (config.LowBalanceThreshold > config.MediumBalanceThreshold)
+        {
+            (config.LowBalanceThreshold, config.MediumBalanceThreshold) =
+                (config.MediumBalanceThreshold, config.LowBalanceThreshold);
+        }
 
         if (config.FloatingBackgroundOpacityPercent <= 0)
         {
